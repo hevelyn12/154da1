@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Token: ROXA-AZUL (RAX)</title>
+  <link rel="stylesheet" href="crypto.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">ROXA<span class="accent">AZUL</span></div>
+    <nav>
+      <button id="connectBtn">Conectar carteira</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="left">
+        <h1>ROXA‑AZUL (RAX)</h1>
+        <p class="subtitle">Token de utilidade — comunidade & loja. Forneça, queima e recompensas.</p>
+        <div class="meta">
+          <div><strong>Sym:</strong> RAX</div>
+          <div><strong>Oferta:</strong> 1.000.000 RAX</div>
+          <div><strong>Rede:</strong> Ethereum (ex: Goerli)</div>
+          <div><strong>Contrato:</strong> <span id="contractAddress">-</span></div>
+        </div>
+
+        <div class="actions">
+          <input id="amountBuy" type="number" placeholder="Quantidade RAX (ex: 10)" />
+          <button id="buyBtn">Simular Buy (Metamask)</button>
+          <button id="transferBtn">Simular Transferir</button>
+        </div>
+
+        <div class="walletInfo">
+          <p>Carteira: <span id="walletAddress">não conectada</span></p>
+          <p>Saldo RAX: <span id="tokenBalance">0</span></p>
+          <p>Saldo ETH: <span id="ethBalance">0</span></p>
+        </div>
+      </div>
+
+      <div class="right">
+        <div class="card">
+          <h4>Tokenomics</h4>
+          <ul>
+            <li>Total supply: 1.000.000 RAX</li>
+            <li>Team: 10%</li>
+            <li>Liquidity: 40%</li>
+            <li>Community / Rewards: 30%</li>
+            <li>Reserve / Burn: 20%</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h4>Gráfico (simulado)</h4>
+          <canvas id="priceChart" width="400" height="200"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="history card">
+      <h3>Histórico de Transações (simulado / local)</h3>
+      <div id="txList">Nenhuma transação local ainda.</div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <small>ROXA & AZUL • Use em rede de teste antes de migrar para mainnet.</small>
+  </footer>
+
+  <script type="module" src="crypto.js"></script>
+</body>
+</html>
+:root{
+  --bg:#0f0b16;
+  --panel:#1b1430;
+  --accent1:#6a3bd6;
+  --accent2:#2f7bff;
+  --muted:#cfc8e6;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg),#07040a);color:var(--muted);font-family:Inter,Segoe UI,Arial;}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:transparent;}
+.brand{font-weight:800;font-size:18px}
+.brand .accent{background:linear-gradient(90deg,var(--accent1),var(--accent2));-webkit-background-clip:text;color:transparent}
+nav button{padding:8px 12px;border-radius:8px;border:none;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:#fff;cursor:pointer}
+.container{padding:28px;max-width:1100px;margin:0 auto}
+.hero{display:grid;grid-template-columns:1fr 360px;gap:18px;align-items:start}
+.card{background:linear-gradient(135deg,#1b1430,#251944);padding:16px;border-radius:12px;box-shadow:0 8px 20px rgba(0,0,0,0.5)}
+.left h1{font-size:28px;margin:0 0 8px;color:#fff}
+.subtitle{margin:0 0 14px;color:#d7cfe9}
+.meta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.actions{display:flex;gap:8px;align-items:center;margin:12px 0}
+.actions input{padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:var(--muted);width:160px}
+.actions button{padding:9px 12px;border-radius:8px;border:none;background:linear-gradient(90deg,var(--accent1),var(--accent2));color:white;cursor:pointer}
+.walletInfo p{margin:6px 0;color:#bfb7da}
+.right .card{margin-bottom:12px}
+.history{margin-top:20px}
+#txList{max-height:200px;overflow:auto;padding:8px;border-radius:8px;background:rgba(255,255,255,0.02)}
+.footer{text-align:center;padding:18px;color:#8f86a7}
+// crypto.js
+// Este script faz: conectar carteira (Metamask), ler saldo ETH, mostrar endereço, simular compra via transação simples
+// Não executa swaps reais — é um exemplo para rede de teste.
+
+const connectBtn = document.getElementById('connectBtn');
+const walletAddressEl = document.getElementById('walletAddress');
+const tokenBalanceEl = document.getElementById('tokenBalance');
+const ethBalanceEl = document.getElementById('ethBalance');
+const contractAddressEl = document.getElementById('contractAddress');
+const txListEl = document.getElementById('txList');
+
+let provider; // window.ethereum
+let currentAccount = null;
+
+// COLOQUE O ENDEREÇO DO CONTRATO AQUI (após deploy)
+const TOKEN_CONTRACT_ADDRESS = '0xSEU_CONTRATO_AQUI'; // substitua após deploy
+contractAddressEl.textContent = TOKEN_CONTRACT_ADDRESS === '0xSEU_CONTRATO_AQUI' ? 'A implantar...' : TOKEN_CONTRACT_ADDRESS;
+
+async function connectWallet(){
+  if(window.ethereum === undefined){
+    alert('Instale MetaMask (ou outra carteira com window.ethereum) para testar.');
+    return;
+  }
+  provider = window.ethereum;
+  try{
+    const accounts = await provider.request({ method: 'eth_requestAccounts' });
+    currentAccount = accounts[0];
+    walletAddressEl.textContent = currentAccount;
+    await refreshBalances();
+    connectBtn.textContent = 'Conectado';
+  }catch(e){
+    console.error(e);
+    alert('Erro ao conectar carteira.');
+  }
+}
+
+async function refreshBalances(){
+  if(!currentAccount || !provider) return;
+  // ETH balance
+  const balance = await provider.request({ method: 'eth_getBalance', params: [currentAccount, 'latest'] });
+  const eth = parseInt(balance,16) / (10**18);
+  ethBalanceEl.textContent = eth.toFixed(5) + ' ETH';
+  // Token balance: se tiver contrato ABI e provider, pode chamar contract.methods.balanceOf
+  // Aqui deixamos simulação: ler do localStorage (apenas para demo)
+  const localKey = 'rax_bal_' + currentAccount.toLowerCase();
+  const tokenBal = parseFloat(localStorage.getItem(localKey) || '0');
+  tokenBalanceEl.textContent = tokenBal.toString();
+}
+
+connectBtn.addEventListener('click', connectWallet);
+
+document.getElementById('buyBtn').addEventListener('click', async ()=>{
+  if(!currentAccount){ alert('Conecte a carteira primeiro.'); return; }
+  const qty = parseFloat(document.getElementById('amountBuy').value);
+  if(!qty || qty <= 0){ alert('Quantidade inválida'); return; }
+
+  // Simular "compra": envia transação 0 ETH (simulação) e credita tokens no localStorage
+  try{
+    const txParams = [{
+      from: currentAccount,
+      to: currentAccount, // tx para si mesmo — apenas para gerar tx no provedor (simulação)
+      value: '0x0'
+    }];
+    await provider.request({ method: 'eth_sendTransaction', params: txParams });
+    // credita tokens localmente (demo)
+    const localKey = 'rax_bal_' + currentAccount.toLowerCase();
+    const old = parseFloat(localStorage.getItem(localKey) || '0');
+    const novo = old + qty;
+    localStorage.setItem(localKey, novo.toString());
+    addLocalTx({type:'BUY', qty, date:new Date().toLocaleString(), account:currentAccount});
+    await refreshBalances();
+    alert('Compra simulada: ' + qty + ' RAX creditados (apenas demo).');
+  }catch(e){
+    console.error(e);
+    alert('Transação cancelada ou falhou.');
+  }
+});
+
+document.getElementById('transferBtn').addEventListener('click', ()=>{
+  if(!currentAccount){ alert('Conecte a carteira primeiro.'); return; }
+  const dest = prompt('Endereço de destino:');
+  const qty = parseFloat(prompt('Quantidade RAX para transferir:'));
+  if(!dest || !qty) return;
+  // apenas simula: debita no localStorage
+  const localKeyFrom = 'rax_bal_' + currentAccount.toLowerCase();
+  const fromBal = parseFloat(localStorage.getItem(localKeyFrom) || '0');
+  if(fromBal < qty){ alert('Saldo insuficiente (demo).'); return; }
+  localStorage.setItem(localKeyFrom, (fromBal - qty).toString());
+  const localKeyTo = 'rax_bal_' + dest.toLowerCase();
+  const toBal = parseFloat(localStorage.getItem(localKeyTo) || '0');
+  localStorage.setItem(localKeyTo, (toBal + qty).toString());
+  addLocalTx({type:'TRANSFER', qty, date:new Date().toLocaleString(), from:currentAccount, to:dest});
+  refreshBalances();
+  alert('Transferência simulada completada (apenas demo).');
+});
+
+function addLocalTx(tx){
+  const arr = JSON.parse(localStorage.getItem('rax_tx_demo')||'[]');
+  arr.unshift(tx);
+  localStorage.setItem('rax_tx_demo', JSON.stringify(arr));
+  renderTxList();
+}
+
+function renderTxList(){
+  const arr = JSON.parse(localStorage.getItem('rax_tx_demo')||'[]');
+  if(arr.length===0){ txListEl.innerHTML = 'Nenhuma transação local ainda.'; return; }
+  txListEl.innerHTML = arr.map(t => {
+    if(t.type==='BUY') return `<div class="tx"><strong>BUY</strong> ${t.qty} RAX — ${t.date}</div>`;
+    if(t.type==='TRANSFER') return `<div class="tx"><strong>TRANSFER</strong> ${t.qty} RAX — ${t.date} — from ${t.from} to ${t.to}</div>`;
+    return `<div class="tx">${JSON.stringify(t)}</div>`;
+  }).join('');
+}
+
+renderTxList();
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.19;
+
+/*
+  RAX - RoxaAzul Token
+  ERC20 basic token with owner mint and burn, and a simple "tax" example (optional).
+  IMPORTANT: Review and audit before deploying mainnet.
+*/
+
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+contract RAXToken is ERC20, Ownable {
+    uint256 public constant INITIAL_SUPPLY = 1_000_000 * 10**18; // 1,000,000 RAX
+
+    constructor() ERC20("RoxaAzul", "RAX") {
+        _mint(msg.sender, INITIAL_SUPPLY);
+    }
+
+    // Owner can mint (if you want flexibility)
+    function mint(address to, uint256 amount) external onlyOwner {
+        _mint(to, amount);
+    }
+
+    // Owner can burn from owner balance
+    function burn(uint256 amount) external onlyOwner {
+        _burn(msg.sender, amount);
+    }
+
+    // Example hook: override transfer to implement a small tax (optional)
+    // NOTE: if you enable tax, adjust allowances and add exemptions.
+    /*
+    function _transfer(address sender, address recipient, uint256 amount) internal virtual override {
+        uint256 tax = amount * 25 / 1000; // 2.5% tax
+        uint256 net = amount - tax;
+        super._transfer(sender, owner(), tax); // tax to owner (or burn/liquidity)
+        super._transfer(sender, recipient, net);
+    }
+    */
+}
+# RAX — RoxaAzul Token (instruções rápidas)
+
+## Conteúdo do pacote
+- crypto.html
+- crypto.css
+- crypto.js
+- admin.html
+- admin.js
+- token.sol
+- README_deploy.md
+
+## Testar front-end localmente
+1. Coloque todos os arquivos em uma pasta.
+2. Abra `crypto.html` no navegador (duplo-clique).
+3. Para funcionalidades com MetaMask, você deve:
+   - Instalar MetaMask
+   - Abrir `crypto.html` via um servidor (opcional) ou diretamente; MetaMask funciona direto em file:// na maioria dos navegadores, mas se houver problemas, rode `npx http-server` ou use Live Server.
+
+## Compilar e deploy do contrato (Remix)
+1. Acesse https://remix.ethereum.org
+2. Crie novo arquivo `RAXToken.sol`, cole o conteúdo de `token.sol`.
+3. No painel "Solidity Compiler", selecione versão >= 0.8.19 e compile.
+4. Em "Deploy & Run Transactions", escolha ambiente (Injected Web3 para usar MetaMask em Goerli/Mainnet).
+5. Faça deploy — confirme na MetaMask.
+6. Copie o endereço do contrato e cole em `crypto.js` (substituir TOKEN_CONTRACT_ADDRESS).
+
+## Testar token e UI (rede de teste)
+- Use Goerli / Sepolia para testes.
+- No `crypto.js` a função de "buy" é *simulada* (envia tx vazia). Para integrar um swap real, conecte serviços como Uniswap/Sushi ou implemente par de liquidez.
+
+## Hospedar front-end (opcional)
+- Para usar offline local, mantenha os arquivos locais.
+- Para hospedar, suba a pasta ZIP no Netlify / Vercel / GitHub Pages.
+
+## Segurança e boas práticas
+- Não insira chaves privadas em arquivos. Use MetaMask.
+- Audite contratos antes de deploy em mainnet.
+- Regras de tax/fee precisam ser testadas cuidadosamente.
+
